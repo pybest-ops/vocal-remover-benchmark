@@ -27,28 +27,30 @@ Reproducible audio source separation benchmark evaluating browser-local vocal re
 
 - **Dataset:** Official **MUSDB18 7-second test clips** (44.1 kHz stereo WAV ground truth for `mixture`, `vocals`, and `drums + bass + other` accompaniment).
 - **Metric:** Scale-Invariant Signal-to-Distortion Ratio (**SI-SDR**, in dB). Higher is cleaner (less vocal bleed in the instrumental, fewer instrument artifacts in the isolated vocal stem).
-- **Local Standard (Spectral Fallback) baseline:** Executed client-side with `82%` strength, `180 Hz` raised-cosine bass crossover, and `7,500 Hz` high-cut on Apple Silicon CPU with **0 bytes uploaded**. *(Note: Desktop browsers with hardware WebGPU automatically upgrade Standard mode to local `Kim Vocal 2` ONNX neural inference while remaining 100% client-side; the table below reports the STFT fallback floor so mobile and non-WebGPU users know the conservative baseline.)*
-- **Enhanced HD (Cloud GPU):** Executed via the production GPU pipeline (320 kbps stereo MP3 stems), recording actual GPU `predict_time`.
+- **Standard — Desktop WebGPU Neural (`Kim Vocal 2` ONNX, 66.76 MB):** Executed in headless Chromium on **Apple M4 hardware Metal-3 WebGPU** using the production Web Worker (`onnxruntime-web/webgpu` 1.30.0, `PffftSTFT` FFT 7680 / hop 1024, 6s sliding windows with 25% Hann overlap, **0 bytes uploaded**). Table scores report raw neural PCM output (16-bit WAV); delay-aligned 192 kbps MP3 export on *AM Contra* (accounting for the 1,105-sample MP3 encoder delay) scored `+12.30 dB` vocals / `+14.62 dB` instrumental. Session init took `765 ms` (cached locally via CacheStorage); timings below are steady-state wall time per 6.8s clip.
+- **Standard — Mobile / Non-WebGPU Spectral Fallback (2048-pt STFT):** Executed client-side with `82%` strength, `180 Hz` raised-cosine bass crossover, and `7,500 Hz` high-cut on Apple Silicon CPU with **0 bytes uploaded**.
+- **Enhanced HD (Cloud GPU):** Executed via the production GPU pipeline (`htdemucs` on A100), recording actual GPU `predict_time`. *(Note: an additional lossless 16-bit WAV check on AM Contra raised Cloud HD from `+10.38 / +12.18 dB` to `+10.69 / +14.07 dB` in `0.58 s` GPU time.)*
 - **Mono stress test:** *AM Contra — Heart Peripheral* downmixed to 1-channel mono (`ffmpeg -ac 1`) to evaluate single-channel recordings where stereo phase coherence does not exist.
 
-### Measured Results
+### Measured Results (Updated Dec 6, 2026)
 
-| Genre & MUSDB18 Track | Channels | Standard Spectral Fallback (Voc / Inst) | Local Fallback Speed | Enhanced HD Cloud (Voc / Inst) | Enhanced HD GPU Time |
-| --- | --- | --- | --- | --- | --- |
-| **Pop / Synth** — *AM Contra: Heart Peripheral* | Stereo | +4.17 dB / +8.72 dB | 237 ms | **+10.38 dB / +12.18 dB** | 0.69 s |
-| **Rock / Full Band** — *Angels In Amplifiers: I'm Alright* | Stereo | -3.88 dB / +2.33 dB | 268 ms | **+11.02 dB / +11.85 dB** | 0.69 s |
-| **Hip-Hop / Heavy Bass** — *BKS: Too Much* | Stereo | +4.93 dB / +8.95 dB | 207 ms | **+11.04 dB / +12.62 dB** | 0.67 s |
-| **Acoustic / Folk** — *Cristina Vane: So Easy* | Stereo | +0.46 dB / +7.26 dB | 328 ms | **+15.10 dB / +19.66 dB** | 0.69 s |
-| **Atmospheric / Reverb Pop** — *Georgia Wonder: Siren* | Stereo | -0.94 dB / +3.92 dB | 185 ms | **+4.96 dB / +7.76 dB** | 0.68 s |
-| **5-Track Stereo Mean** | Stereo | **+0.95 dB / +6.24 dB** | **245 ms** | **+10.50 dB / +12.81 dB** | **0.68 s** |
-| **Mono Downmix** — *AM Contra (1-ch test)* | Mono | +5.67 dB / +8.38 dB | 375 ms | **+11.20 dB / +14.38 dB** | 0.62 s |
+| Genre & MUSDB18 Track | Channels | Standard Spectral Fallback (Voc / Inst) | Standard Desktop WebGPU Neural (Voc / Inst) | Desktop WebGPU Time | Enhanced HD Cloud (Voc / Inst) | Cloud GPU Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Pop / Synth** — *AM Contra: Heart Peripheral* | Stereo | +4.17 dB / +8.72 dB (237 ms) | **+12.30 dB / +15.47 dB** | 1.89 s | +10.38 dB / +12.18 dB | 0.69 s |
+| **Rock / Full Band** — *Angels In Amplifiers: I'm Alright* | Stereo | -3.88 dB / +2.33 dB (268 ms) | **+13.05 dB / +14.80 dB** | 1.86 s | +11.02 dB / +11.85 dB | 0.69 s |
+| **Hip-Hop / Heavy Bass** — *BKS: Too Much* | Stereo | +4.93 dB / +8.95 dB (207 ms) | **+13.05 dB / +15.99 dB** | 1.86 s | +11.04 dB / +12.62 dB | 0.67 s |
+| **Acoustic / Folk** — *Cristina Vane: So Easy* | Stereo | +0.46 dB / +7.26 dB (328 ms) | **+17.23 dB / +21.92 dB** | 1.83 s | +15.10 dB / +19.66 dB | 0.69 s |
+| **Atmospheric / Reverb Pop** — *Georgia Wonder: Siren* | Stereo | -0.94 dB / +3.92 dB (185 ms) | **+7.56 dB / +11.08 dB** | 1.87 s | +4.96 dB / +7.76 dB | 0.68 s |
+| **5-Track Stereo Mean** | Stereo | +0.95 dB / +6.24 dB (245 ms) | **+12.64 dB / +15.85 dB** | **1.86 s** | +10.50 dB / +12.81 dB | 0.68 s |
+| **Mono Downmix** — *AM Contra (1-ch test)* | Mono | +5.67 dB / +8.38 dB (375 ms) | **+12.73 dB / +16.10 dB** | 1.83 s | +11.20 dB / +14.38 dB | 0.62 s |
 
 ### Honest Takeaways & Failure Modes
 
-1. **Pop & hip-hop backing tracks separate cleanly even on lightweight local DSP:** When vocals are center-panned and kick/sub-bass stay below 180 Hz, the local fallback retains **+8.72 to +8.95 dB** instrumental SI-SDR in ~0.25s with zero uploads.
-2. **Dense rock with centered snares & distorted guitars requires neural separation:** On *Angels In Amplifiers*, Enhanced HD gained **+14.90 dB** on vocals (`-3.88 dB → +11.02 dB`) and **+9.52 dB** on the backing track.
-3. **Heavy stereo hall reverb degrades every separator:** *Georgia Wonder — Siren* blends wide stereo vocal reverb across the entire soundstage (`+4.96 dB` vocals / `+7.76 dB` instrumental even on cloud GPU). Always audition a 30-second preview on reverberant tracks before committing to a full export.
-4. **1-channel mono tracks need neural inference:** Stereo phase subtraction cannot distinguish center voice from center instruments in a mono file; neural separation still reached **+11.20 dB / +14.38 dB**.
+1. **Desktop WebGPU local neural closes the cloud quality gap with 0 bytes uploaded:** Running `Kim Vocal 2` locally on Apple M4 WebGPU averaged **+12.64 dB vocals / +15.85 dB instrumental** (+11.69 dB vocals over the mobile STFT fallback) at ~3.7× realtime (~49 seconds for a 3-minute track), even outperforming 2-stem cloud `htdemucs` on all six MUSDB18 clips.
+2. **Dense rock with centered snares & distorted guitars exposes the STFT ceiling:** On *Angels In Amplifiers*, desktop WebGPU jumped **+16.93 dB** on vocals (`-3.88 dB → +13.05 dB`) and Cloud Enhanced HD jumped **+14.90 dB** (`-3.88 dB → +11.02 dB`).
+3. **Pop & hip-hop karaoke tracks still work on mobile spectral fallback:** When vocals sit center-panned and kick/sub-bass stay below 180 Hz, the 2048-pt STFT fallback retains **+8.72 to +8.95 dB** instrumental SI-SDR in ~0.25s with zero uploads.
+4. **Heavy stereo hall reverb degrades every separator:** *Georgia Wonder — Siren* blends wide stereo vocal reverb across the soundstage (`+7.56 dB` vocals on desktop WebGPU, `+4.96 dB` on cloud HD). Always audition a 30-second preview on reverberant tracks first.
+5. **When Cloud Enhanced HD is still the right engine:** Use Cloud Enhanced HD when you need **4-stem separation** (Vocals, Drums, Bass, Other), are on a **phone or non-WebGPU laptop** (where local mode falls back to spectral DSP), or want faster server GPU inference on long tracks up to **20 minutes**.
 
 ---
 
